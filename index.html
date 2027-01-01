@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Αίτηση Άδειας</title>
+<meta name="claude:search" content="Φόρμα που συμπληρώνει αίτηση άδειας και τη βγάζει σε PDF. Γράφεις τα στοιχεία σου μία φορά, βάζεις ημερομηνίες και πορεία, και βλέπεις την αίτηση έτοιμη.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Άδεια">
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--ink:#111;--mute:#6b6b70;--line:#d8d8de;--acc:#0a66d6;--bad:#c0262c}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f4f4f5;--mute:#9d9da3;--line:#38383a;--acc:#3c8cf0;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:26px;margin:4px 0 12px}
+details,section{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+summary,h2{font-size:17px;font-weight:600;margin:0}
+label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+input,select{width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 17px -apple-system,system-ui,sans-serif}
+#msg{color:var(--bad);font-size:14px;min-height:20px;margin:8px 0}
+#sum{font-size:14px;color:var(--mute);margin:10px 0 0}
+#out{display:none}
+#out img{width:100%;background:#fff;border:1px solid var(--line);border-radius:6px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Αίτηση Άδειας</h1>
+<form id="f" novalidate>
+<details id="me" open>
+<summary>Τα στοιχεία μου (μία φορά)</summary>
+<div class="two">
+<label>Α.Γ.Μ.Σ.<input id="agms" inputmode="numeric"></label>
+<label>Βαθμός<input id="rank" placeholder="Αστυφύλακας"></label>
+<label>Επώνυμο<input id="last" autocapitalize="characters"></label>
+<label>Όνομα<input id="first"></label>
+<label>Πατρώνυμο<input id="father"></label>
+<label>Πόλη<input id="city" value="Αθήνα"></label>
+</div>
+<label>Υπηρεσία<input id="unit"></label>
+</details>
+<section>
+<h2>Η άδεια</h2>
+<label>Για να μεταβώ<input id="location" placeholder="π.χ. στην Πάτρα"></label>
+<div class="two">
+<label>Έναρξη<input id="start" type="date"></label>
+<label>Λήξη<input id="end" type="date"></label>
+<label>Τύπος<select id="type"><option value="κανονικής άδειας">Κανονική</option><option value="βραχείας άδειας">Βραχεία</option></select></label>
+<label>Ημέρες πορείας<select id="travel"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+</div>
+<p id="sum"></p>
+</section>
+<section>
+<h2>Άδειες που πήρα φέτος</h2>
+<div class="two">
+<label>Κανονική (ημέρες)<input id="k" type="number" inputmode="numeric" min="0" max="60" value="0"></label>
+<label>με πορεία<input id="kp" type="number" inputmode="numeric" min="0" max="60" value="0"></label>
+<label>Βραχεία (ημέρες)<input id="b" type="number" inputmode="numeric" min="0" max="60" value="0"></label>
+<label>με πορεία<input id="bp" type="number" inputmode="numeric" min="0" max="60" value="0"></label>
+</div>
+<label>Η κανονική προγραμματίστηκε για τον μήνα<input id="month" placeholder="π.χ. Αύγουστο"></label>
+</section>
+<button type="submit">Φτιάξε την αίτηση</button>
+<p id="msg" role="alert"></p>
+</form>
+<section id="out">
+<img id="preview" alt="Προεπισκόπηση της αίτησης">
+<button id="save" type="button">Αποθήκευση PDF</button>
+<p id="note" style="font-size:13px;color:var(--mute)">Αν δεν γίνεται αποθήκευση, κράτα πατημένη την εικόνα και διάλεξε «Αποθήκευση στις Φωτογραφίες».</p>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const ids=['agms','rank','last','first','father','city','unit','location','start','end','type','travel','k','kp','b','bp','month'];
+const KEY='adeia.v1';
+// επώνυμο: όλα κεφαλαία, όνομα/πατρώνυμο: μόνο το πρώτο γράμμα κάθε λέξης
+const title=v=>v.toLocaleLowerCase('el').replace(/(^|[\s-])(\p{L})/gu,(m,a,c)=>a+c.toLocaleUpperCase('el'));
+const fix={last:v=>v.toLocaleUpperCase('el'),first:title,father:title};
+const tidy=()=>Object.entries(fix).forEach(([i,f])=>$(i).value=f($(i).value.trim()));
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(i=>{if(s[i]!=null&&s[i]!=='')$(i).value=s[i]});if(s.last&&s.unit)$('me').open=false}catch(e){}
+const remember=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}};
+
+const ones=['','μια','δύο','τρεις','τέσσερις','πέντε','έξι','επτά','οκτώ','εννέα','δέκα','έντεκα','δώδεκα','δεκατρείς','δεκατέσσερις','δεκαπέντε','δεκαέξι','δεκαεπτά','δεκαοκτώ','δεκαεννέα'];
+const tens={2:'είκοσι',3:'τριάντα',4:'σαράντα',5:'πενήντα',6:'εξήντα'};
+const word=n=>n<20?ones[n]:(tens[Math.floor(n/10)]+(n%10?' '+ones[n%10]:''));
+const cap=s=>s.replace(/(^|\s)(\S)/g,(m,a,c)=>a+c.toLocaleUpperCase('el'));
+const day=n=>n===1?'ημέρα':'ημέρες';
+const count=(n,up)=>n>0?`${up?cap(word(n)):word(n)} (${n}) ${day(n)}`:'- (-) ημέρες';
+const dmy=d=>d.split('-').reverse().join('/');
+const span=()=>{const a=$('start').value,b=$('end').value;if(!a||!b)return null;return Math.round((Date.parse(b)-Date.parse(a))/864e5)+1};
+function summary(){const t=span();if(t===null){$('sum').textContent='';return}const n=t-+$('travel').value;$('sum').textContent=t<1?'Η λήξη είναι πριν από την έναρξη.':`Σύνολο ${t} ${day(t)}: ${n} άδεια + ${$('travel').value} πορεία.`}
+$('f').addEventListener('input',()=>{remember();summary();$('out').style.display='none'});
+Object.keys(fix).forEach(i=>$(i).addEventListener('change',()=>{tidy();remember()}));
+tidy();summary();
+
+const W=1240,H=1754,F='"Times New Roman",Times,serif';
+function draw(d){
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';x.lineWidth=2;
+ const font=(s,b)=>x.font=`${b?'bold ':''}${s}px ${F}`;
+ const put=(t,px,py,o={})=>{font(o.s||25,o.b);x.textAlign=o.c?'center':'left';x.fillText(t,px,py);if(o.u){const w=x.measureText(t).width,l=o.c?px-w/2:px;x.fillRect(l,py+4,w,2)}};
+ const wrap=(t,px,py,max,lh,o={})=>{font(o.s||25,o.b);let line='';for(let w of t.split(/\s+/)){const test=line?line+' '+w:w;if(x.measureText(test).width<=max){line=test;continue}if(line){put(line,px,py,o);py+=lh;font(o.s||25,o.b)}while(x.measureText(w).width>max){let n=w.length-1;while(n>1&&x.measureText(w.slice(0,n)).width>max)n--;put(w.slice(0,n),px,py,o);py+=lh;w=w.slice(n);font(o.s||25,o.b)}line=w}if(line){put(line,px,py,o);py+=lh}return py};
+ const box=(a,b,w,h)=>x.strokeRect(a,b,w,h);
+ box(130,80,332,85);box(462,80,332,85);box(794,80,332,85);box(130,165,498,85);box(628,165,498,85);
+ const s={c:1,s:20};
+ put('Χορηγείτε από τη',296,110,s);put('Δ.Τ.Ε./3ο Τμήμα Τυπογραφείο',296,150,s);
+ put('Συμπληρώνεται από τον',628,118,s);put('ενδιαφερόμενο',628,142,s);
+ put('Υπόδειγμα: Π – 66/8β',960,130,s);
+ put('Υπόδειγμα: «Αίτηση για χορήγηση άδειας»',379,215,s);
+ put('Ισχύει μέχρι .....................................................',877,195,s);
+ put('Γράφεται ο χρόνος ισχύος της αίτησης',877,235,s);
+ // αριστερή στήλη
+ const L=118,LW=480;
+ put('ΑΙΤΗΣΗ',365,320,{c:1,b:1,u:1});
+ let y=375;
+ const field=(k,v)=>{put(k,L,y,{b:1});font(25,1);const w=x.measureText(k+' ').width;y=wrap(v,L+w,y,LW-w,34);y+=20};
+ field('Α.Γ.Μ.Σ.:',d.agms);field('Βαθμός:',d.rank);field('ΕΠΩΝΥΜΟ:',d.last);field('Όνομα:',d.first);field('Πατρώνυμο:',d.father);
+ put('Υπηρεσία που υπηρετώ:',L,y,{b:1});y=wrap(d.unit,L,y+50,LW,34)+35;
+ const travelTxt=d.travel?`με ${word(d.travel)} (${d.travel}) ${day(d.travel)}`:'χωρίς ημέρες';
+ wrap(`«Χορήγηση ${word(d.n)} (${d.n}) ${day(d.n)} ${d.type}, ${travelTxt} πορείας.»`,L,y,LW,45);
+ // δεξιά στήλη
+ const R=640,RW=490,C=880;
+ put(`${d.city}, ${d.today}`,C,320,{c:1,b:1});put('ΠΡΟΣ',C,375,{c:1});
+ y=wrap(d.unit,C,428,RW,32,{c:1});put('ΕΝΤΑΥΘΑ',C,y+4,{c:1,b:1,u:1});y+=55;
+ const item=(num,t)=>{put(num,R-5,y);y=wrap(t,R+30,y,RW-30,32)};
+ item('1.',`Παρακαλώ όπως μου χορηγήσετε την αιτούμενη άδεια για να μεταβώ ${d.location.replace(/\.+$/,'')}.`);y+=30;
+ item('2.','Το έτος αυτό έλαβα τις εξής άδειες:');y+=15;
+ const leave=(l,a,p,name)=>{put(l,R+30,y);y=wrap(`${count(a,true)} ${name} με`,R+62,y,RW-62,32);y+=8;y=wrap(`${count(p,false)} πορείας.`,R+62,y,RW-62,32);y+=18};
+ leave('α.',d.k,d.kp,'ΚΑΝΟΝΙΚΗΣ');leave('β.',d.b,d.bp,'ΒΡΑΧΕΙΑΣ');y+=12;
+ item('3.',`Η κανονική μου άδεια προγραμματίστηκε για το μήνα ${d.month.replace(/\.+$/,'')}.`);y+=30;
+ item('4.',`Έναρξη της αδείας μου επιθυμώ να κάνω την ${dmy(d.start)}.`);
+ y+=90;put('Ο Ενδιαφερόμενος',C,y,{c:1,b:1});y+=140;put(d.rank,C,y,{c:1});wrap(`${d.last} ${d.first}`,C,y+45,RW,32,{c:1});
+ return c;
+}
+// PDF μίας σελίδας A4 που περιέχει την εικόνα
+function pdf(canvas){
+ const jpg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);
+ const draw='q 595 0 0 842 0 0 cm /I Do Q';
+ const objs=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>',
+ '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>',
+ `<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n${jpg}\nendstream`,
+ `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`];
+ let out='%PDF-1.4\n';const off=[];
+ objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+ const xr=out.length;
+ out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+ return new Blob([Uint8Array.from(out,ch=>ch.charCodeAt(0))],{type:'application/pdf'});
+}
+let current=null,downloads=null;
+$('f').addEventListener('submit',e=>{
+ e.preventDefault();$('msg').textContent='';tidy();remember();
+ const d=Object.fromEntries(ids.map(i=>[i,$(i).value.trim()]));
+ const names={agms:'Α.Γ.Μ.Σ.',rank:'Βαθμός',last:'Επώνυμο',first:'Όνομα',father:'Πατρώνυμο',city:'Πόλη',unit:'Υπηρεσία',location:'Προορισμός',start:'Έναρξη',end:'Λήξη',month:'Μήνας κανονικής'};
+ const miss=Object.keys(names).filter(i=>!d[i]).map(i=>names[i]);
+ if(miss.length){$('me').open=true;$('msg').textContent='Λείπουν: '+miss.join(', ');return}
+ for(const i of ['travel','k','kp','b','bp']){d[i]=Number(d[i]||0);if(!Number.isInteger(d[i])||d[i]<0||d[i]>60){$('msg').textContent='Οι ημέρες πρέπει να είναι από 0 έως 60.';return}}
+ d.n=span()-d.travel;
+ if(!(d.n>=1&&d.n<=60)){$('msg').textContent='Έλεγξε τις ημερομηνίες: οι ημέρες άδειας, χωρίς την πορεία, πρέπει να είναι από 1 έως 60.';return}
+ const t=new Date();d.today=[t.getDate(),t.getMonth()+1].map(v=>String(v).padStart(2,'0')).join('/')+'/'+t.getFullYear();
+ const c=draw(d);
+ current={blob:pdf(c),name:`${d.start}_ΑΔΕΙΑ_${d.last}.pdf`};
+ $('preview').src=c.toDataURL('image/png');$('out').style.display='block';$('out').scrollIntoView({behavior:'smooth'});
+});
+$('save').addEventListener('click',async()=>{
+ if(!current)return;
+ try{
+  if(!window.claude){const file=new File([current.blob],current.name,{type:'application/pdf'});
+   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')throw e}return}}
+  if(downloads){await downloads.save({filename:current.name,data:current.blob});return}
+  if(window.claude){$('msg').textContent='';$('note').textContent='Εδώ δεν γίνεται λήψη αρχείου. Κράτα πατημένη την εικόνα και αποθήκευσέ τη.';return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(current.blob);a.download=current.name;a.click();
+ }catch(err){$('note').textContent='Η αποθήκευση δεν ολοκληρώθηκε. Δοκίμασε ξανά ή κράτα πατημένη την εικόνα.'}
+});
+window.claude?.use?.('downloads').then(v=>downloads=v).catch(()=>{});
+</script>
+</body>
+</html>
