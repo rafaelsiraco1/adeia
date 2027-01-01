@@ -18,7 +18,10 @@ details,section{background:var(--card);border-radius:14px;padding:14px;margin-bo
 summary,h2{font-size:17px;font-weight:600;margin:0}
 label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
 input,select{width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-width:0}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two label{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:44px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 17px -apple-system,system-ui,sans-serif}
 #msg{color:var(--bad);font-size:14px;min-height:20px;margin:8px 0}
 #sum{font-size:14px;color:var(--mute);margin:10px 0 0}
@@ -44,7 +47,7 @@ button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc)
 </details>
 <section>
 <h2>Η άδεια</h2>
-<label>Για να μεταβώ<input id="location" placeholder="π.χ. στην Πάτρα"></label>
+<label>Για να μεταβώ<input id="location" autocapitalize="off" placeholder="π.χ. στην Πάτρα"></label>
 <div class="two">
 <label>Έναρξη<input id="start" type="date"></label>
 <label>Λήξη<input id="end" type="date"></label>
@@ -78,7 +81,9 @@ const ids=['agms','rank','last','first','father','city','unit','location','start
 const KEY='adeia.v1';
 // επώνυμο: όλα κεφαλαία, όνομα/πατρώνυμο: μόνο το πρώτο γράμμα κάθε λέξης
 const title=v=>v.toLocaleLowerCase('el').replace(/(^|[\s-])(\p{L})/gu,(m,a,c)=>a+c.toLocaleUpperCase('el'));
-const fix={last:v=>v.toLocaleUpperCase('el'),first:title,father:title};
+// προορισμός: το «στην», «στο» κ.λπ. με μικρό, το όνομα του τόπου όπως γράφτηκε
+const place=v=>v.replace(/^(στην|στη|στον|στο|στα|στις|στους|σε|εις|εκτός)(?=\s|$)/iu,m=>m.toLocaleLowerCase('el'));
+const fix={last:v=>v.toLocaleUpperCase('el'),first:title,father:title,location:place};
 const tidy=()=>Object.entries(fix).forEach(([i,f])=>$(i).value=f($(i).value.trim()));
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(i=>{if(s[i]!=null&&s[i]!=='')$(i).value=s[i]});if(s.last&&s.unit)$('me').open=false}catch(e){}
 const remember=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}};
