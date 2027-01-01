@@ -39,7 +39,7 @@ button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc)
 <summary>Τα στοιχεία μου (μία φορά)</summary>
 <div class="two">
 <label>Α.Γ.Μ.Σ.<input id="agms" inputmode="numeric"></label>
-<label>Βαθμός<select id="rank"><option value="">Διάλεξε</option><option>Ειδικός Φρουρός</option><option>Συνοριακός Φύλακας</option><option>Αστυφύλακας</option><option>Υπαρχιφύλακας</option><option>Αρχιφύλακας</option><option>Ανθυπαστυνόμος</option><option>Υπαστυνόμος Β΄</option><option>Υπαστυνόμος Α΄</option><option>Αστυνόμος Β΄</option><option>Αστυνόμος Α΄</option><option>Αστυνομικός Υποδιευθυντής</option><option>Αστυνομικός Διευθυντής</option><option>Ταξίαρχος</option><option>Υποστράτηγος</option><option>Αντιστράτηγος</option></select></label>
+<label>Βαθμός<select id="rank"><option>Ειδικός Φρουρός</option><option>Συνοριακός Φύλακας</option><option selected>Αστυφύλακας</option><option>Υπαρχιφύλακας</option><option>Αρχιφύλακας</option><option>Ανθυπαστυνόμος</option><option>Υπαστυνόμος Β΄</option><option>Υπαστυνόμος Α΄</option><option>Αστυνόμος Β΄</option><option>Αστυνόμος Α΄</option><option>Αστυνομικός Υποδιευθυντής</option><option>Αστυνομικός Διευθυντής</option><option>Ταξίαρχος</option><option>Υποστράτηγος</option><option>Αντιστράτηγος</option></select></label>
 <label>Επώνυμο<input id="last" autocapitalize="characters"></label>
 <label>Όνομα<input id="first"></label>
 <label>Πατρώνυμο<input id="father"></label>
@@ -87,7 +87,7 @@ const title=v=>v.toLocaleLowerCase('el').replace(/(^|[\s-])(\p{L})/gu,(m,a,c)=>a
 const place=v=>v.replace(/^(στην|στη|στον|στο|στα|στις|στους|σε|εις|εκτός)(?=\s|$)/iu,m=>m.toLocaleLowerCase('el'));
 const fix={last:v=>v.toLocaleUpperCase('el'),first:title,father:title,location:place};
 const tidy=()=>Object.entries(fix).forEach(([i,f])=>$(i).value=f($(i).value.trim()));
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(i=>{if(s[i]!=null&&s[i]!=='')$(i).value=s[i]});if(s.last&&s.unit)$('me').open=false}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(i=>{if(s[i]!=null&&s[i]!=='')$(i).value=s[i]});if(!$('rank').value)$('rank').value='Αστυφύλακας';if(s.last&&s.unit)$('me').open=false}catch(e){}
 const remember=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}};
 
 const ones=['','μια','δύο','τρεις','τέσσερις','πέντε','έξι','επτά','οκτώ','εννέα','δέκα','έντεκα','δώδεκα','δεκατρείς','δεκατέσσερις','δεκαπέντε','δεκαέξι','δεκαεπτά','δεκαοκτώ','δεκαεννέα'];
