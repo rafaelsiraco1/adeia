@@ -20,6 +20,9 @@ label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
 input,select{width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-width:0}
 input,select{height:44px}
 select{-webkit-appearance:none;appearance:none;padding-right:30px;text-overflow:ellipsis;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center}
+.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px;color:var(--ink)}
+label[hidden]{display:none}
+.check input{width:22px;height:22px;margin:0;padding:0;flex:none;accent-color:var(--acc)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .two label{min-width:0}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:44px;text-align:left}
@@ -56,6 +59,8 @@ button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc)
 <label>Τύπος<select id="type"><option value="κανονικής άδειας">Κανονική</option><option value="βραχείας άδειας">Βραχεία</option></select></label>
 <label>Ημέρες πορείας<select id="travel"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
 </div>
+<label class="check"><input id="old" type="checkbox">Υπόλοιπο προηγούμενου έτους</label>
+<label id="oyl" hidden>Έτος υπολοίπου<input id="oy" type="number" inputmode="numeric"></label>
 <p id="sum"></p>
 </section>
 <section>
@@ -102,6 +107,9 @@ function summary(){const t=span();if(t===null){$('sum').textContent='';return}co
 $('f').addEventListener('input',()=>{remember();summary();$('out').style.display='none'});
 Object.keys(fix).forEach(i=>$(i).addEventListener('change',()=>{tidy();remember()}));
 tidy();summary();
+// υπόλοιπο προηγούμενου έτους: δεν αποθηκεύεται, τσεκάρεται σε κάθε αίτηση που το χρειάζεται
+$('oy').value=new Date().getFullYear()-1;
+$('old').addEventListener('change',()=>{$('oyl').hidden=!$('old').checked;$('out').style.display='none'});
 
 const W=1240,H=1754,F='"Times New Roman",Times,serif';
 function draw(d){
@@ -127,7 +135,7 @@ function draw(d){
  field('Α.Γ.Μ.Σ.:',d.agms);field('Βαθμός:',d.rank);field('ΕΠΩΝΥΜΟ:',d.last);field('Όνομα:',d.first);field('Πατρώνυμο:',d.father);
  put('Υπηρεσία που υπηρετώ:',L,y,{b:1});y=wrap(d.unit,L,y+50,LW,34)+35;
  const travelTxt=d.travel?`με ${word(d.travel)} (${d.travel}) ${day(d.travel)}`:'χωρίς ημέρες';
- wrap(`«Χορήγηση ${word(d.n)} (${d.n}) ${day(d.n)} ${d.type}, ${travelTxt} πορείας.»`,L,y,LW,45);
+ wrap(`«Χορήγηση ${word(d.n)} (${d.n}) ${day(d.n)} ${d.type}, ${travelTxt} πορείας${d.oy?`, του έτους ${d.oy}`:''}.»`,L,y,LW,45);
  // δεξιά στήλη
  const R=640,RW=490,C=880;
  put(`${d.city}, ${d.today}`,C,320,{c:1,b:1});put('ΠΡΟΣ',C,375,{c:1});
@@ -164,6 +172,8 @@ $('f').addEventListener('submit',e=>{
  const miss=Object.keys(names).filter(i=>!d[i]).map(i=>names[i]);
  if(miss.length){$('me').open=true;$('msg').textContent='Λείπουν: '+miss.join(', ');return}
  for(const i of ['travel','k','kp','b','bp']){d[i]=Number(d[i]||0);if(!Number.isInteger(d[i])||d[i]<0||d[i]>60){$('msg').textContent='Οι ημέρες πρέπει να είναι από 0 έως 60.';return}}
+ d.oy='';
+ if($('old').checked){d.oy=Number($('oy').value);const y0=new Date().getFullYear();if(!Number.isInteger(d.oy)||d.oy<y0-10||d.oy>=y0){$('msg').textContent='Έλεγξε το έτος του υπολοίπου (π.χ. '+(y0-1)+').';return}}
  d.n=span()-d.travel;
  if(!(d.n>=1&&d.n<=60)){$('msg').textContent='Έλεγξε τις ημερομηνίες: οι ημέρες άδειας, χωρίς την πορεία, πρέπει να είναι από 1 έως 60.';return}
  const t=new Date();d.today=[t.getDate(),t.getMonth()+1].map(v=>String(v).padStart(2,'0')).join('/')+'/'+t.getFullYear();
